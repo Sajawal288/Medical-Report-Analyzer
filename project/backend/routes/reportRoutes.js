@@ -5,6 +5,7 @@ const pdfParse = require('pdf-parse');
 const Report = require('../models/Report');
 const analyzeMedicalReport = require('../utils/groq');
 const { uploadBufferToCloudinary } = require('../utils/cloudinary');
+const { ocrBuffer } = require('../utils/ocr');
 
 const router = express.Router();
 
@@ -51,42 +52,81 @@ router.post(
 
           // Some PDFs (corrupted, malformed cross-reference table,
           // scanned-image-only PDFs, unusual generators) can't be
-          // parsed by pdf-parse. We don't want that to fail the whole
-          // upload — the file itself is still valid and worth storing,
-          // it just won't have extracted text / AI analysis.
+          // parsed by pdf-parse. Don't give up yet — fall through to
+          // OCR below, which handles scanned/image-only PDFs fine.
           console.error(
             'PDF Parse Error:',
             pdfError.message
           );
 
+        }
+
+      } else if (
+        req.file &&
+        (
+          req.file.mimetype === 'image/jpeg' ||
+          req.file.mimetype === 'image/png'
+        )
+      ) {
+
+        // JPG/PNG uploads have no text layer at all — they always
+        // need OCR, there's no pdf-parse step to try first.
+        extractedText = '';
+
+      }
+
+      // If we still don't have usable text (pdf-parse failed/returned
+      // nothing, e.g. a scanned PDF, or this is a JPG/PNG image),
+      // fall back to OCR before giving up on analysis entirely.
+      if (
+        req.file &&
+        (!extractedText || extractedText.trim().length <= 20)
+      ) {
+
+        try {
+
+          extractedText =
+            await ocrBuffer(
+              req.file.buffer,
+              req.file.originalname,
+              req.file.mimetype
+            );
+
+        } catch (ocrError) {
+
+          console.error(
+            'OCR Error:',
+            ocrError.message
+          );
+
           analysis =
-            'Could not read text from this PDF (the file may be corrupted, image-only/scanned, or in an unsupported format).';
+            'Could not read text from this file (the file may be corrupted, blank, or in an unsupported format).';
 
         }
 
-        if (
-          extractedText &&
-          extractedText.trim().length > 20
-        ) {
+      }
 
-          try {
+      if (
+        extractedText &&
+        extractedText.trim().length > 20
+      ) {
 
-            analysis =
-              await analyzeMedicalReport(
-                extractedText
-              );
+        try {
 
-          } catch (aiError) {
-
-            console.error(
-              'Groq Error:',
-              aiError.message
+          analysis =
+            await analyzeMedicalReport(
+              extractedText
             );
 
-            analysis =
-              'AI analysis unavailable';
+        } catch (aiError) {
 
-          }
+          console.error(
+            'Groq Error:',
+            aiError.message
+          );
+
+          analysis =
+            'AI analysis unavailable';
 
         }
 
