@@ -22,7 +22,7 @@ const connectDB = async () => {
   } catch (error) {
     console.log('Error connecting to MongoDB');
     console.log(error.message);
-    process.exit(1);
+    
   }
 };
 
