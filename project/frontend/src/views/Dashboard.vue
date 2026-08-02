@@ -155,6 +155,7 @@
 </template>
 
 <script setup>
+import { API_BASE_URL } from "../config/api"
 import { ref, onMounted } from "vue"
 import DashboardChart from "../components/DashboardChart.vue"
 
@@ -175,7 +176,7 @@ onMounted(async () => {
 
     const response =
       await fetch(
-        `http://localhost:5000/api/reports/stats?email=${user.email}`
+        `${API_BASE_URL}/api/reports/stats?email=${user.email}`
       )
 
     const data =

@@ -4,39 +4,19 @@ const jwt = require('jsonwebtoken');
 const multer = require('multer');
 
 const User = require('../models/User');
+const { uploadBufferToCloudinary } = require('../utils/cloudinary');
 
 const router = express.Router();
 
 /* ======================
    MULTER
+   Vercel's filesystem is read-only/ephemeral, so files can't be saved
+   to disk (uploads/profile) the way they were locally. We keep the
+   file in memory instead and stream it straight to Cloudinary.
 ====================== */
 
-const storage = multer.diskStorage({
-
-  destination: (req, file, cb) => {
-
-    cb(
-      null,
-      'uploads/profile'
-    );
-
-  },
-
-  filename: (req, file, cb) => {
-
-    cb(
-      null,
-      Date.now() +
-      '-' +
-      file.originalname
-    );
-
-  }
-
-});
-
 const upload = multer({
-  storage
+  storage: multer.memoryStorage()
 });
 
 /* ======================
@@ -273,8 +253,14 @@ router.post(
 
     try {
 
-      const imagePath =
-        `http://localhost:5000/uploads/profile/${req.file.filename}`;
+      const result =
+        await uploadBufferToCloudinary(
+          req.file.buffer,
+          'profile',
+          'image'
+        );
+
+      const imagePath = result.secure_url;
 
       const user =
         await User.findByIdAndUpdate(

@@ -46,6 +46,7 @@
 </template>
 
 <script setup>
+import { API_BASE_URL } from "../config/api"
 
 import { ref } from "vue"
 
@@ -103,7 +104,7 @@ async function uploadReport() {
 
     const response =
       await fetch(
-        "http://localhost:5000/api/reports/upload",
+        `${API_BASE_URL}/api/reports/upload`,
         {
           method: "POST",
           body: formData

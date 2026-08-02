@@ -1,37 +1,22 @@
 const express = require('express');
 const multer = require('multer');
-const fs = require('fs');
 const pdfParse = require('pdf-parse');
 
 const Report = require('../models/Report');
 const analyzeMedicalReport = require('../utils/groq');
+const { uploadBufferToCloudinary } = require('../utils/cloudinary');
 
 const router = express.Router();
 
 /* =========================
    MULTER STORAGE
+   Vercel's filesystem is read-only/ephemeral, so files can't be saved
+   to disk (uploads/) the way they were locally. We keep the file in
+   memory instead, run pdf-parse on the buffer directly, and stream
+   the original file to Cloudinary for permanent storage/download.
 ========================= */
 
-const storage = multer.diskStorage({
-
-  destination: (req, file, cb) => {
-
-    cb(null, 'uploads/');
-
-  },
-
-  filename: (req, file, cb) => {
-
-    cb(
-      null,
-      Date.now() + '-' + file.originalname
-    );
-
-  }
-
-});
-
-const upload = multer({ storage });
+const upload = multer({ storage: multer.memoryStorage() });
 
 /* =========================
    UPLOAD REPORT
@@ -52,14 +37,9 @@ router.post(
         req.file.mimetype === 'application/pdf'
       ) {
 
-        const pdfBuffer =
-          fs.readFileSync(
-            req.file.path
-          );
-
         const pdfData =
           await pdfParse(
-            pdfBuffer
+            req.file.buffer
           );
 
         extractedText =
@@ -93,6 +73,13 @@ router.post(
 
       }
 
+      const uploadResult =
+        await uploadBufferToCloudinary(
+          req.file.buffer,
+          'reports',
+          'raw'
+        );
+
       const report =
         await Report.create({
 
@@ -103,7 +90,7 @@ router.post(
             req.file.originalname,
 
           filePath:
-            req.file.path,
+            uploadResult.secure_url,
 
           extractedText,
 
@@ -361,23 +348,9 @@ router.get(
 
       }
 
-      res.download(
-        report.filePath,
-        report.fileName,
-        (err) => {
-
-          if (err) {
-
-            console.error(err)
-
-            res.status(500).json({
-              message: 'File download failed'
-            })
-
-          }
-
-        }
-      )
+      // filePath is now a Cloudinary URL (not a local disk path),
+      // so we redirect the browser straight to it to download/view.
+      res.redirect(report.filePath)
 
     } catch (error) {
 

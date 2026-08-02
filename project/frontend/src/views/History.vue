@@ -80,6 +80,7 @@
 </div>
 </template>
 <script setup>
+import { API_BASE_URL } from "../config/api"
 import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
 
@@ -99,7 +100,7 @@ onMounted(async () => {
 
     const response =
       await fetch(
-        `http://localhost:5000/api/reports/history?email=${user.email}`
+        `${API_BASE_URL}/api/reports/history?email=${user.email}`
       )
 
     const data =
@@ -165,7 +166,7 @@ function viewReport(id) {
 function downloadReport(item) {
 
   window.open(
-    `http://localhost:5000/api/reports/download/${item.id}`
+    `${API_BASE_URL}/api/reports/download/${item.id}`
   )
 
 }

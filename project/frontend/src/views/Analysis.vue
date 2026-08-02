@@ -90,6 +90,7 @@
 </template>
 
 <script setup>
+import { API_BASE_URL } from "../config/api"
 import { ref, onMounted } from "vue"
 
 const diagnosis = ref("Loading...")
@@ -109,7 +110,7 @@ onMounted(async () => {
 
     const response =
       await fetch(
-        `http://localhost:5000/api/reports/latest-analysis?email=${user.email}`
+        `${API_BASE_URL}/api/reports/latest-analysis?email=${user.email}`
       )
 
     const data =

@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import { API_BASE_URL } from "../config/api"
 import { ref, onMounted } from "vue"
 import { useRoute } from "vue-router"
 
@@ -82,7 +83,7 @@ onMounted(async () => {
     )
 
     const response = await fetch(
-      `http://localhost:5000/api/reports/${route.params.id}?email=${user.email}`
+      `${API_BASE_URL}/api/reports/${route.params.id}?email=${user.email}`
     )
 
     const data = await response.json()
