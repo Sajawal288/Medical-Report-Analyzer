@@ -37,13 +37,32 @@ router.post(
         req.file.mimetype === 'application/pdf'
       ) {
 
-        const pdfData =
-          await pdfParse(
-            req.file.buffer
+        try {
+
+          const pdfData =
+            await pdfParse(
+              req.file.buffer
+            );
+
+          extractedText =
+            pdfData.text;
+
+        } catch (pdfError) {
+
+          // Some PDFs (corrupted, malformed cross-reference table,
+          // scanned-image-only PDFs, unusual generators) can't be
+          // parsed by pdf-parse. We don't want that to fail the whole
+          // upload — the file itself is still valid and worth storing,
+          // it just won't have extracted text / AI analysis.
+          console.error(
+            'PDF Parse Error:',
+            pdfError.message
           );
 
-        extractedText =
-          pdfData.text;
+          analysis =
+            'Could not read text from this PDF (the file may be corrupted, image-only/scanned, or in an unsupported format).';
+
+        }
 
         if (
           extractedText &&

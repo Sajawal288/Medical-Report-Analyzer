@@ -5,7 +5,16 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const connectDB = require('./config/db');
-connectDB();
+
+// connectDB() is async and was previously called without awaiting it,
+// so on a fresh serverless cold start a request could reach a route
+// before Mongoose finished connecting. Mongoose then buffers the DB
+// operation and, if the connection doesn't finish within ~10s, throws
+// "buffering timed out" — which is exactly the intermittent error we
+// were seeing. We now store the connection promise once per warm
+// container and await it in middleware before any route runs.
+const dbReady = connectDB();
+dbReady.catch(() => {}); // avoid unhandled-rejection warning; real handling is in the middleware below
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -20,6 +29,20 @@ app.use(
 );
 
 app.use(express.json());
+
+// Block every request until the DB connection this container established
+// is actually ready. On warm containers dbReady is already resolved, so
+// this adds no meaningful delay.
+app.use(async (req, res, next) => {
+  try {
+    await dbReady;
+    next();
+  } catch (error) {
+    res.status(503).json({
+      message: 'Database unavailable, please try again shortly.',
+    });
+  }
+});
 
 app.use(
   '/api/auth',
